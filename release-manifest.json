@@ -12,6 +12,60 @@
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
+    "release-manifest.json",
     "codex-skill/video-autopilot/SKILL.md"
-  ]
+  ],
+  "protected_globs": [
+    "config.py",
+    "profiles/**",
+    "projects/**",
+    "data/**",
+    "videos/**",
+    "assets/**",
+    "channel_state.json",
+    "outcomes/**",
+    ".video-autopilot/**",
+    "**/_review/**",
+    "**/remote_session.json",
+    "**/remote_delivery.json",
+    "**/remote_daemon.stdout.log",
+    "**/remote_daemon.stderr.log",
+    "**/remote_tunnel.log",
+    "**/.codex/sessions/**",
+    "**/.codex/session/**",
+    "**/codex-remote-attachments/**",
+    "**/sessions/*.jsonl",
+    "**/*.local.*"
+  ],
+  "compatibility": {
+    "minimum": "0.3.0",
+    "maximum_exclusive": "0.30.0",
+    "allow_unversioned_legacy": true,
+    "major_or_incompatible_requires_confirmation": true
+  },
+  "migrations": [
+    {
+      "id": "retirement-v029-unversioned",
+      "from": "unversioned",
+      "target_minimum": "0.29.0",
+      "target_maximum_exclusive": "0.30.0",
+      "idempotent": true,
+      "automatic": false,
+      "notes": "Video Autopilot was retired on 2026-11-19; use Editkin instead: https://github.com/Hao0321/Editkin/releases/latest. Updating to v0.29.0 removes every Video Autopilot program file this updater installed (copies stay under .video-autopilot/backups) and turns the Codex skill into a retirement notice; videos, profiles and settings are not touched. Run install_or_upgrade.py with --apply --install-skill to update. VA 已退休，請改用 Editkin；更新到 v0.29.0 會移除這個資料夾裡 VA 的程式（備份在 .video-autopilot/backups），並把 Codex skill 換成退休公告；影片、設定不會動。"
+    },
+    {
+      "id": "retirement-v029",
+      "from_minimum": "0.3.0",
+      "from_maximum_exclusive": "0.29.0",
+      "target_minimum": "0.29.0",
+      "target_maximum_exclusive": "0.30.0",
+      "idempotent": true,
+      "automatic": false,
+      "notes": "Video Autopilot was retired on 2026-11-19; use Editkin instead: https://github.com/Hao0321/Editkin/releases/latest. Updating to v0.29.0 removes every Video Autopilot program file this updater installed (copies stay under .video-autopilot/backups) and turns the Codex skill into a retirement notice; videos, profiles and settings are not touched. Run install_or_upgrade.py with --apply --install-skill to update. VA 已退休，請改用 Editkin；更新到 v0.29.0 會移除這個資料夾裡 VA 的程式（備份在 .video-autopilot/backups），並把 Codex skill 換成退休公告；影片、設定不會動。"
+    }
+  ],
+  "codex_skill": {
+    "source": "codex-skill/video-autopilot",
+    "default_destination": "~/.codex/skills/video-autopilot"
+  }
 }

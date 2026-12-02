@@ -33,7 +33,17 @@ RETIRED_DESCRIPTION = (
 )
 SKILL = "codex-skill/video-autopilot/SKILL.md"
 MANIFEST = "release-manifest.json"
-RELEASE_FILES = ("LICENSE", "README.md", "README.en.md", "CHANGELOG.md", SKILL)
+RELEASE_FILES = ("LICENSE", "README.md", "README.en.md", "CHANGELOG.md", MANIFEST, SKILL)
+# Repository tools that build and prove the retirement release; not in the zip.
+RELEASE_TOOLS = frozenset({
+    "scripts/build_retired_release.py",
+    "scripts/retirement_upgrade_test.py",
+})
+# User data the old updater must never replace or remove.
+USER_DATA_GLOBS = frozenset({
+    "config.py", "profiles/**", "projects/**", "data/**", "videos/**", "assets/**",
+    "channel_state.json", "outcomes/**", ".video-autopilot/**",
+})
 PRIVACY_IMPLEMENTATIONS = frozenset({
     "scripts/public_privacy_gate.py",
     "scripts/retired_kit_gate.py",
@@ -68,7 +78,7 @@ ALLOWED_FILES = frozenset({
     ".github/SECURITY.md",
     ".github/workflows/ci.yml",
     ".github/workflows/release.yml",
-}) | PRIVACY_IMPLEMENTATIONS
+}) | PRIVACY_IMPLEMENTATIONS | RELEASE_TOOLS
 SKIPPED_DIRECTORIES = frozenset({".git", "__pycache__"})
 NOTICE_LINES = 12
 NOTICE_ZH = "\u5df2\u5728 2026-11-19 \u9000\u4f11"
@@ -163,6 +173,46 @@ def _head(text: str) -> str:
     return "\n".join(_lf(text).split("\n")[:NOTICE_LINES])
 
 
+def _version(value: object):
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", str(value or ""))
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def _old_updater_contract(manifest: dict) -> bool:
+    """What an old install's updater reads from this manifest when it updates.
+
+    The skill source holds SKILL.md only (no materialized Python), user data is
+    protected, the version is inside the compatibility window, every migration
+    into it needs an explicit run (a scheduled update stops and shows the
+    retirement notes), and there is no auto-update policy that would make a
+    retired install check again by itself.
+    """
+    skill = manifest.get("codex_skill")
+    policy = manifest.get("compatibility")
+    migrations = manifest.get("migrations")
+    version = _version(manifest.get("version"))
+    if not (isinstance(skill, dict) and isinstance(policy, dict) and isinstance(migrations, list)):
+        return False
+    minimum, maximum = _version(policy.get("minimum")), _version(policy.get("maximum_exclusive"))
+    return (
+        skill.get("source") == SKILL.rsplit("/", 1)[0]
+        and not skill.get("materialize_from")
+        and "auto_update" not in manifest
+        and USER_DATA_GLOBS <= set(manifest.get("protected_globs") or ())
+        and minimum is not None and maximum is not None and minimum <= version < maximum
+        and bool(migrations)
+        and all(
+            isinstance(row, dict)
+            and row.get("automatic") is False
+            and row.get("idempotent") is True
+            and NOTICE_EN in str(row.get("notes", ""))
+            and _version(row.get("target_minimum")) is not None
+            and _version(row.get("target_minimum")) <= version < (_version(row.get("target_maximum_exclusive")) or (0,))
+            for row in migrations
+        )
+    )
+
+
 def tree_findings(files: dict) -> list:
     """Return finding labels for a {relative path: text or None} tree.
 
@@ -209,6 +259,8 @@ def tree_findings(files: dict) -> list:
             findings.append("release-manifest-not-retired")
         else:
             version = manifest["version"]
+            if not _old_updater_contract(manifest):
+                findings.append("release-manifest-not-installable-by-old-updater")
     if version is not None:
         changelog = files.get("CHANGELOG.md")
         if not isinstance(changelog, str) or not _lf(changelog).startswith(f"## v{version} \u2014 "):
@@ -243,15 +295,27 @@ def read_tree(root: Path) -> dict:
     return files
 
 
+def _valid_manifest() -> dict:
+    return {
+        "version": "9.9.9", "status": "retired", "managed_include": list(RELEASE_FILES),
+        "protected_globs": sorted(USER_DATA_GLOBS),
+        "compatibility": {"minimum": "0.3.0", "maximum_exclusive": "9.10.0"},
+        "migrations": [{
+            "from_minimum": "0.3.0", "from_maximum_exclusive": "9.9.9",
+            "target_minimum": "9.9.9", "target_maximum_exclusive": "9.10.0",
+            "idempotent": True, "automatic": False, "notes": "Video Autopilot " + NOTICE_EN,
+        }],
+        "codex_skill": {"source": "codex-skill/video-autopilot"},
+    }
+
+
 def _valid_fixture() -> dict:
     files = {path: "placeholder\n" for path in ALLOWED_FILES}
     files[SKILL] = (
         "---\nname: video-autopilot\ndescription: " + RETIRED_DESCRIPTION + "\n---\n\n"
         "# Retired\n\nUse Editkin: https://github.com/example/Editkin/releases/latest\n"
     )
-    files[MANIFEST] = json.dumps({
-        "version": "9.9.9", "status": "retired", "managed_include": list(RELEASE_FILES),
-    })
+    files[MANIFEST] = json.dumps(_valid_manifest())
     files["CHANGELOG.md"] = "## v9.9.9 \u2014 2099-01-01\n\nRetired.\n"
     files["README.md"] = (
         "# kit\n\n> " + NOTICE_ZH + "\n> Video Autopilot " + NOTICE_EN + "\n\nCurrent version: v9.9.9\n"
@@ -303,10 +367,25 @@ def self_test() -> None:
     not_retired[MANIFEST] = json.dumps({"version": "9.9.9", "managed_include": list(RELEASE_FILES)})
     _expect(not_retired, "release-manifest-not-retired")
     wider = dict(valid)
-    wider[MANIFEST] = json.dumps({
-        "version": "9.9.9", "status": "retired", "managed_include": list(RELEASE_FILES) + ["src/**"],
-    })
+    wider[MANIFEST] = json.dumps(dict(_valid_manifest(), managed_include=list(RELEASE_FILES) + ["src/**"]))
     _expect(wider, "release-manifest-not-retired")
+    breaks_updater = (
+        {"codex_skill": {"source": "codex-skill/video-autopilot",
+                         "materialize_from": {"workflow_contract.py": "src/workflow_contract.py"}}},
+        {"auto_update": {"channel": "https://example.invalid/release-channel.json"}},
+        {"protected_globs": ["config.py"]},
+        {"compatibility": {"minimum": "0.3.0", "maximum_exclusive": "9.9.9"}},
+        {"migrations": []},
+        {"migrations": [dict(_valid_manifest()["migrations"][0], automatic=True)]},
+        {"migrations": [dict(_valid_manifest()["migrations"][0], notes="Update available.")]},
+    )
+    for change in breaks_updater:
+        broken = dict(valid)
+        broken[MANIFEST] = json.dumps(dict(_valid_manifest(), **change))
+        _expect(broken, "release-manifest-not-installable-by-old-updater")
+    without_tools = dict(valid)
+    del without_tools["scripts/retirement_upgrade_test.py"]
+    _expect(without_tools, "missing-file")
     drift = dict(valid)
     drift["CHANGELOG.md"] = "## v9.9.8 \u2014 2099-01-01\n"
     _expect(drift, "version-drift CHANGELOG.md")
@@ -341,7 +420,7 @@ def self_test() -> None:
     assert tree_findings(public_url) == [], tree_findings(public_url)
     owner = dict(valid, **{".github/CODEOWNERS": "* @" + handle + "\n"})
     assert tree_findings(owner) == [], tree_findings(owner)
-    print("RETIRED KIT GATE SELFTEST GREEN: 27 fixtures")
+    print("RETIRED KIT GATE SELFTEST GREEN: 35 fixtures")
 
 
 def main() -> int:

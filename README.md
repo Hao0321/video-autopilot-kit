@@ -25,7 +25,17 @@ Current version: v0.29.0（退休版：只剩說明文件和一個退休公告 s
 
 ## 移除
 
-刪掉 `video-autopilot` 這個 skill 資料夾，再重新開啟你的 AI：
+**當初用 `install_or_upgrade.py` 安裝的人，跑一次更新就好**：在 Kit 資料夾執行
+
+```bash
+python install_or_upgrade.py --install-root . --apply --install-skill
+```
+
+它會把 VA 的程式全部移除（備份在 `.video-autopilot/backups`），並把 Codex 的 `video-autopilot` skill 換成退休公告；
+你的影片、設定（`videos/`、`profiles/`、`config.py` 等）不會動。排程自動更新（`release_manager.py auto`）不會自己做這件事，
+只會顯示「已退休」的說明，要你親自跑上面這行。跑完後再重新開啟你的 AI。
+
+**其他人，或想完全刪掉**：刪掉 `video-autopilot` 這個 skill 資料夾，再重新開啟你的 AI：
 
 | 你用的 AI | 資料夾位置 |
 | --- | --- |

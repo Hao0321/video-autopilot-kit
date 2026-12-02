@@ -15,9 +15,20 @@ Retirement release. Video Autopilot (VA) was retired on 2026-11-19; use
 - The global privacy gate now scans every file in the repository, and a new `scripts/retired_kit_gate.py` keeps the
   tree a retirement shell (no runnable files, no editing trigger words in the skill, the same private-shape and
   identity checks the old sync sanitizer applied, run on every file).
-- The release now attaches a zip of the retirement files and its SHA-256 only. There is no `release-channel.json`
-  and no `install_or_upgrade.py` asset: the old updater cannot install or upgrade to this release, and old updaters
-  report that the update channel is unavailable.
+- **Old installs retire through their own updater.** The release keeps the update format of earlier releases (zip
+  with `release-index.json`, `.sha256`, `release-channel.json`), and `release-manifest.json` keeps the fields the old
+  updater reads. An install of v0.28.1 or earlier that runs
+  `python install_or_upgrade.py --install-root . --apply --install-skill` replaces its managed files with the
+  retirement files: every Video Autopilot program file it installed is removed (copies stay in
+  `.video-autopilot/backups/<transaction>/files`), the Codex skill it manages becomes the retirement `SKILL.md`, and
+  protected user data (`videos/`, `profiles/`, `config.py`, ...) and workspace files are not touched. A scheduled
+  update (`release_manager.py auto`) stops with `CONFIRM_REQUIRED` and the retirement notes; the update needs an
+  explicit run. There is no `auto_update` policy any more, and the updater itself is removed by the update. The
+  release no longer attaches `install_or_upgrade.py`, so new installs are not possible.
+- New repository tools (not in the zip): `scripts/build_retired_release.py` builds the release in that format
+  (standard library only, reproducible), and `scripts/retirement_upgrade_test.py` installs the real v0.28.1 release
+  zip with its own installer in a temporary home folder, updates it to this release with its own updater, and
+  checks the result. CI runs it on every platform.
 - Older tags and releases (v0.28.1 and earlier) are kept for anyone who needs them; they are unmaintained.
 
 ## v0.28.1 — 2026-11-12

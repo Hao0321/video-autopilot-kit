@@ -27,7 +27,18 @@ Current version: v0.29.0 (retirement release: documentation and a retirement-not
 
 ## Remove the skill
 
-Delete the `video-autopilot` skill folder, then restart your AI:
+**If you installed with `install_or_upgrade.py`, run one update** in the kit folder:
+
+```bash
+python install_or_upgrade.py --install-root . --apply --install-skill
+```
+
+It removes every VA program file (copies stay in `.video-autopilot/backups`) and turns the Codex `video-autopilot` skill
+into a retirement notice; your videos and settings (`videos/`, `profiles/`, `config.py` and so on) are not touched. A
+scheduled update (`release_manager.py auto`) does not do this by itself; it shows the retirement notes and asks you to
+run the line above. Restart your AI afterwards.
+
+**Everyone else, or to remove it completely**: delete the `video-autopilot` skill folder, then restart your AI:
 
 | Your AI | Folder |
 | --- | --- |

@@ -16,11 +16,14 @@ env:
   PYTHONUTF8: '1'
   PYTHONIOENCODING: 'utf-8'
   PYTHONDONTWRITEBYTECODE: '1'
+  OLD_RELEASE_URL: https://github.com/Hao0321/video-autopilot-kit/releases/download/v0.28.1/video-autopilot-kit-v0.28.1.zip
+  OLD_RELEASE_SHA256: 4e442e0308378fee25b7bda2fb4327e4df372a25024e5f78f712d35182bbc2c2
 
-# v0.29.0: the kit is retired. A release attaches a zip of the retirement files
-# (release-manifest.json managed_include) and its SHA-256, nothing else: no
-# release-channel.json and no install_or_upgrade.py, so the old updater cannot
-# install or upgrade to it.
+# v0.29.0: the kit is retired. A release attaches the retirement zip (with
+# release-index.json), its SHA-256 and release-channel.json, in the format the
+# old updater reads, so an old install that runs its updater becomes the
+# retirement shell. install_or_upgrade.py is no longer attached: new installs
+# are not possible.
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -72,27 +75,29 @@ jobs:
           python scripts/retired_kit_gate.py --self-test --repository .
           python "${{ env.CLEANUP_HELPER }}/scripts/check_links.py" . --config audit.config.json
           python "${{ env.CLEANUP_HELPER }}/scripts/check_drift.py" . --config audit.config.json
+      - name: Old installs update to the retirement shell
+        shell: bash
+        run: |
+          python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$OLD_RELEASE_URL" "$RUNNER_TEMP/old-release.zip"
+          python scripts/retirement_upgrade_test.py --old-zip "$RUNNER_TEMP/old-release.zip" --old-sha256 "$OLD_RELEASE_SHA256"
       - name: Build and verify immutable assets
         shell: bash
         run: |
-          VERSION="$(python -c "import json; print(json.load(open('release-manifest.json', encoding='utf-8'))['version'])")"
-          mapfile -t FILES < <(python -c "import json; print('\n'.join(json.load(open('release-manifest.json', encoding='utf-8'))['managed_include']))")
-          ZIP="video-autopilot-kit-$VERSION.zip"
-          mkdir -p dist "$RUNNER_TEMP/repro"
-          git archive --format=zip --prefix="video-autopilot-kit-$VERSION/" -o "dist/$ZIP" HEAD -- "${FILES[@]}"
-          git archive --format=zip --prefix="video-autopilot-kit-$VERSION/" -o "$RUNNER_TEMP/repro/$ZIP" HEAD -- "${FILES[@]}"
-          cmp "dist/$ZIP" "$RUNNER_TEMP/repro/$ZIP"
+          python scripts/build_retired_release.py --dist dist --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          python scripts/build_retired_release.py --dist "$RUNNER_TEMP/repro" --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          cmp dist/video-autopilot-kit-*.zip "$RUNNER_TEMP"/repro/video-autopilot-kit-*.zip
+          cmp dist/release-channel.json "$RUNNER_TEMP/repro/release-channel.json"
           cd dist
-          sha256sum "$ZIP" > "$ZIP.sha256"
-          sha256sum --check "$ZIP.sha256"
+          sha256sum --check video-autopilot-kit-*.zip.sha256
       - name: Publish GitHub release assets
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           body: |
-            **Video Autopilot（VA）已在 2026-11-19 退休，不再更新。剪片請改用 [Editkin](https://github.com/Hao0321/Editkin/releases/latest)；電腦裡的 `video-autopilot` skill 請照 README 移除。**
-            **Video Autopilot (VA) was retired on 2026-11-19 and is no longer updated. Use [Editkin](https://github.com/Hao0321/Editkin/releases/latest) instead, and remove the `video-autopilot` skill as the README explains.**
+            **Video Autopilot（VA）已在 2026-11-19 退休，不再更新。剪片請改用 [Editkin](https://github.com/Hao0321/Editkin/releases/latest)。當初用 install_or_upgrade.py 安裝的人，在 Kit 資料夾跑一次更新（--apply --install-skill）就會換成退休版；其他人請照 README 移除 video-autopilot skill。**
+            **Video Autopilot (VA) was retired on 2026-11-19 and is no longer updated. Use [Editkin](https://github.com/Hao0321/Editkin/releases/latest) instead. If you installed with install_or_upgrade.py, run one update (--apply --install-skill) in the kit folder to switch to the retirement version; otherwise remove the video-autopilot skill as the README explains.**
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
             dist/video-autopilot-kit-*.zip
             dist/video-autopilot-kit-*.zip.sha256
+            dist/release-channel.json
