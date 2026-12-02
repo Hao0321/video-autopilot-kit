@@ -15,11 +15,24 @@ concurrency:
 env:
   PYTHONUTF8: '1'
   PYTHONIOENCODING: 'utf-8'
+  PYTHONDONTWRITEBYTECODE: '1'
+  OLD_RELEASE_URL: https://github.com/Hao0321/video-autopilot-kit/releases/download/v0.28.1/video-autopilot-kit-v0.28.1.zip
+  OLD_RELEASE_SHA256: 4e442e0308378fee25b7bda2fb4327e4df372a25024e5f78f712d35182bbc2c2
 
+# Every multi-line step stops at its first failing line, on Windows too.
+defaults:
+  run:
+    shell: bash
+
+# v0.29.0: the kit is retired. Only the retirement files and the tools that build
+# and prove the retirement release remain, so the media runtime, sync receipt,
+# architecture, health and release-manager steps went with the code they
+# checked. The privacy gate now scans every file, the retired-kit gate keeps the
+# tree a retirement shell, and a real v0.28.1 install must update to it.
 jobs:
   verify:
     name: verify (${{ matrix.os }}, ${{ matrix.python-version }})
-    timeout-minutes: 30
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -48,28 +61,17 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as stream:
               for name in ("TMPDIR", "TMP", "TEMP"):
                   stream.write(f"{name}={root}\n")
-      - name: Install ffmpeg runtime (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y ffmpeg fonts-noto-cjk
-      - name: Install ffmpeg runtime (macOS)
-        if: runner.os == 'macOS'
-        run: brew install ffmpeg
-      - name: Install ffmpeg runtime (Windows)
-        if: runner.os == 'Windows'
-        run: choco install ffmpeg --yes --no-progress
-      - name: Install verified media runtime
-        run: python -m pip install -r requirements-media.txt
-      - name: Validate runtime and UTF-8 output
-        run: python -c "import codecs,cv2,numpy,PIL,shutil,sys; sys.path.insert(0,'src'); import platform_compat; assert codecs.lookup(sys.stdout.encoding).name == 'utf-8'; assert shutil.which('ffmpeg') and shutil.which('ffprobe'); assert platform_compat.find_cjk_font(); assert hasattr(cv2,'TrackerCSRT_create') or hasattr(getattr(cv2,'legacy',None),'TrackerCSRT_create'); print('media runtime + CJK font + UTF-8 output GREEN — 中文')"
-      - name: Compile release tools
-        run: python -m py_compile install_or_upgrade.py scripts/public_privacy_fixtures.py scripts/public_privacy_gate.py scripts/public_privacy_legacy.py scripts/public_privacy_profiles.py scripts/public_privacy_references.py scripts/public_privacy_sanitizer.py scripts/public_privacy_sources.py scripts/public_skill_skeleton.py scripts/public_sync_inventory.py scripts/public_sync_renderers.py scripts/public_sync_support.py scripts/public_sync_transforms.py scripts/sync_canonical.py src/release_integrity.py src/release_manager.py src/release_manager_selftest.py src/system_health.py src/publish_hub_cli.py src/longform_maker/shorts_gate_validation.py
-      - name: Validate public privacy boundary
+      - name: Compile repository tools
+        run: python -c "import sys; [compile(open(p, encoding='utf-8').read(), p, 'exec') for p in sys.argv[1:]]; print('tools compile GREEN')" scripts/public_privacy_gate.py scripts/retired_kit_gate.py scripts/build_retired_release.py scripts/retirement_upgrade_test.py
+      - name: Validate public privacy boundary and retirement shell
         run: |
-          python scripts/public_skill_skeleton.py
-          python scripts/public_privacy_sanitizer.py --self-test --repository .
           python scripts/public_privacy_gate.py --self-test --repository .
-          python scripts/sync_canonical.py --self-test
-          python scripts/sync_canonical.py --verify-receipt --repository .
+          python scripts/retired_kit_gate.py --self-test --repository .
+          python scripts/build_retired_release.py --check
+      - name: Old installs update to the retirement shell
+        run: |
+          python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$OLD_RELEASE_URL" "${{ runner.temp }}/old-release.zip"
+          python scripts/retirement_upgrade_test.py --old-zip "${{ runner.temp }}/old-release.zip" --old-sha256 "$OLD_RELEASE_SHA256"
       - name: Install pinned Cleanup evaluator
         shell: python
         run: |
@@ -90,28 +92,20 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as stream:
               stream.write(f"CLEANUP_HELPER={target}\n")
           print("Cleanup evaluator pinned:", commit)
-      - name: Public distribution regression tests
-        run: python -m unittest discover -s scripts -p "test_*.py"
       - name: Validate documentation and evidence ranges
         run: |
           python "${{ env.CLEANUP_HELPER }}/scripts/check_links.py" . --config audit.config.json
           python "${{ env.CLEANUP_HELPER }}/scripts/check_drift.py" . --config audit.config.json
-      - name: Validate architecture
-        run: python src/architecture_gate.py audit
-      - name: Quick health
-        run: python src/system_health.py --quick
       - name: Validate gates did not mutate the source tree
         run: >-
-          python -c "import subprocess; dirty=subprocess.check_output(['git','status','--porcelain','--untracked-files=all'],text=True,encoding='utf-8',errors='replace'); relative=[row[3:] for row in dirty.splitlines()]; assert not relative, 'validation mutated repository-relative paths: '+', '.join(relative); print('source tree immutable GREEN')"
-      - name: Release transaction self-test
-        run: python src/release_manager.py selftest
+          python -c "import subprocess; dirty=subprocess.check_output(['git','status','--porcelain','--untracked-files=all','--ignored'],text=True,encoding='utf-8',errors='replace'); relative=[row[3:] for row in dirty.splitlines()]; assert not relative, 'validation mutated repository-relative paths: '+', '.join(relative); print('source tree immutable GREEN')"
       - name: Validate public Codex Skill
         run: |
           python -c "import pathlib,re; text=pathlib.Path('codex-skill/video-autopilot/SKILL.md').read_text(encoding='utf-8'); match=re.match(r'^---\n(.*?)\n---\n',text,re.S); assert match and 'name: video-autopilot' in match.group(1) and 'description:' in match.group(1); print('public Skill frontmatter GREEN')"
 
   reproducible-release:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -141,16 +135,14 @@ jobs:
           print("Cleanup evaluator pinned:", commit)
       - name: Validate release tree before reproducibility check
         run: |
-          python scripts/public_skill_skeleton.py
-          python scripts/public_privacy_sanitizer.py --self-test --repository .
           python scripts/public_privacy_gate.py --self-test --repository .
-          python scripts/sync_canonical.py --self-test
-          python scripts/sync_canonical.py --verify-receipt --repository .
+          python scripts/retired_kit_gate.py --self-test --repository .
           python "${{ env.CLEANUP_HELPER }}/scripts/check_links.py" . --config audit.config.json
           python "${{ env.CLEANUP_HELPER }}/scripts/check_drift.py" . --config audit.config.json
-          python src/architecture_gate.py audit
       - name: Build twice
         run: |
-          python src/release_manager.py build --dist "$RUNNER_TEMP/a"
-          python src/release_manager.py build --dist "$RUNNER_TEMP/b"
-          cmp "$RUNNER_TEMP/a"/*.zip "$RUNNER_TEMP/b"/*.zip
+          python scripts/build_retired_release.py --dist "$RUNNER_TEMP/a"
+          python scripts/build_retired_release.py --dist "$RUNNER_TEMP/b"
+          cmp "$RUNNER_TEMP"/a/*.zip "$RUNNER_TEMP"/b/*.zip
+          cmp "$RUNNER_TEMP/a/release-channel.json" "$RUNNER_TEMP/b/release-channel.json"
+          unzip -l "$RUNNER_TEMP"/a/*.zip

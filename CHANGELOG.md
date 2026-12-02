@@ -1,3 +1,38 @@
+## v0.29.0 — 2026-12-02
+
+Retirement release. Video Autopilot (VA) was retired on 2026-11-19; use
+[Editkin](https://github.com/Hao0321/Editkin/releases/latest) to edit videos.
+（VA 已在 2026-11-19 退休，剪片請改用 Editkin。）
+
+- `codex-skill/video-autopilot/SKILL.md` is now a retirement notice. Its description says only that the skill is
+  retired and that Editkin replaces it, so AI skill pickers no longer choose it for editing requests. It explains how
+  to install Editkin, connect an AI to it, open old projects and remove this skill.
+- Removed every runnable part and everything that taught the old workflow: all Python (`src/`, the skill's workflow
+  modules, `install_or_upgrade.py`, the sync and release tools, examples), the MCP server, the workflow contracts,
+  `knowledge/`, `templates/`, `docs/`, the setup and troubleshooting guides, and the manifests and receipts that
+  described them.
+- README.md and README.en.md now open with a bilingual retirement notice and the removal steps.
+- The global privacy gate now scans every file in the repository, and a new `scripts/retired_kit_gate.py` keeps the
+  tree a retirement shell (no runnable files, no editing trigger words in the skill, the same private-shape and
+  identity checks the old sync sanitizer applied, run on every file).
+- **Old installs retire through their own updater.** The release keeps the update format of earlier releases (zip
+  with `release-index.json`, `.sha256`, `release-channel.json`), and `release-manifest.json` keeps the fields the old
+  updater reads. An install of v0.28.1 or earlier that runs
+  `python install_or_upgrade.py --install-root . --apply --install-skill` replaces its managed files with the
+  retirement files: every Video Autopilot program file it installed is removed (copies stay in
+  `.video-autopilot/backups/<transaction>/files`), the Codex skill it manages becomes the retirement `SKILL.md`, and
+  protected user data (`videos/`, `profiles/`, `config.py`, ...) and workspace files are not touched. A scheduled
+  update (`release_manager.py auto`) of an install the updater manages retires it the same way by itself (the
+  migration into 0.29.x is automatic), but the old auto command never syncs the Codex skill, so that skill folder
+  must be deleted by hand; a folder the updater does not manage yet still needs one explicit run. There is no
+  `auto_update` policy any more, and the updater itself is removed by the update. The
+  release no longer attaches `install_or_upgrade.py`, so new installs are not possible.
+- New repository tools (not in the zip): `scripts/build_retired_release.py` builds the release in that format
+  (standard library only, reproducible), and `scripts/retirement_upgrade_test.py` installs the real v0.28.1 release
+  zip with its own installer in a temporary home folder, updates it to this release with its own updater, and
+  checks the result. CI runs it on every platform.
+- Older tags and releases (v0.28.1 and earlier) are kept for anyone who needs them; they are unmaintained.
+
 ## v0.28.1 — 2026-11-12
 
 Public-tree cleanup. No new workflow feature. What a run binds is unchanged (`SKILL.md`, revision 6
