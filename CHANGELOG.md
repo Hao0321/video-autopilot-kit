@@ -1,3 +1,25 @@
+## v0.29.0 — 2026-12-02
+
+Retirement release. Video Autopilot (VA) was retired on 2026-11-19; use
+[Editkin](https://github.com/Hao0321/Editkin/releases/latest) to edit videos.
+（VA 已在 2026-11-19 退休，剪片請改用 Editkin。）
+
+- `codex-skill/video-autopilot/SKILL.md` is now a retirement notice. Its description says only that the skill is
+  retired and that Editkin replaces it, so AI skill pickers no longer choose it for editing requests. It explains how
+  to install Editkin, connect an AI to it, open old projects and remove this skill.
+- Removed every runnable part and everything that taught the old workflow: all Python (`src/`, the skill's workflow
+  modules, `install_or_upgrade.py`, the sync and release tools, examples), the MCP server, the workflow contracts,
+  `knowledge/`, `templates/`, `docs/`, the setup and troubleshooting guides, and the manifests and receipts that
+  described them.
+- README.md and README.en.md now open with a bilingual retirement notice and the removal steps.
+- The global privacy gate now scans every file in the repository, and a new `scripts/retired_kit_gate.py` keeps the
+  tree a retirement shell (no runnable files, no editing trigger words in the skill, the same private-shape and
+  identity checks the old sync sanitizer applied, run on every file).
+- The release now attaches a zip of the retirement files and its SHA-256 only. There is no `release-channel.json`
+  and no `install_or_upgrade.py` asset: the old updater cannot install or upgrade to this release, and old updaters
+  report that the update channel is unavailable.
+- Older tags and releases (v0.28.1 and earlier) are kept for anyone who needs them; they are unmaintained.
+
 ## v0.28.1 — 2026-11-12
 
 Public-tree cleanup. No new workflow feature. What a run binds is unchanged (`SKILL.md`, revision 6

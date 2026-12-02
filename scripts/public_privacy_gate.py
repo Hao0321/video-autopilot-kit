@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import importlib.util
 import json
 import re
 from pathlib import Path
@@ -234,16 +233,6 @@ def _literal_actor_allowlist(text: str) -> bool:
     return False
 
 
-def _reviewed_upstream_fixture_rules(name: str, text: str) -> frozenset[str]:
-    path = Path(__file__).with_name("public_upstream_fixtures.py")
-    spec = importlib.util.spec_from_file_location("_video_kit_public_fixture_policy", path)
-    if spec is None or spec.loader is None:
-        raise PublicPrivacyError("public upstream fixture policy unavailable")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.reviewed_fixture_rules(name, text)
-
-
 def _without_fixed_build_path_globs(name: str, text: str) -> str:
     """Only exact deny globs in the owned policy assignment avoid self-matching."""
     if name != "src/release_build.py":
@@ -290,8 +279,9 @@ def public_privacy_findings(relative_path: str | Path, text: str) -> list[str]:
     ]
     if name.endswith(".py") and _literal_actor_allowlist(normalized):
         findings.append("literal-actor-identity-allowlist")
-    reviewed = _reviewed_upstream_fixture_rules(name, normalized)
-    return [label for label in findings if label not in reviewed]
+    # v0.29.0 (retired kit): the reviewed-upstream-fixture exemption table was
+    # empty and is gone with the rest of the tooling, so nothing is exempt.
+    return findings
 
 
 def assert_global_public_text_safe(relative_path: str | Path, text: str) -> None:
@@ -301,38 +291,40 @@ def assert_global_public_text_safe(relative_path: str | Path, text: str) -> None
         raise PublicPrivacyError(f"public privacy gate failed: {joined}")
 
 
-_TEXT_SUFFIXES = {
-    ".css", ".csv", ".html", ".ini", ".js", ".json", ".jsonl", ".log",
-    ".md", ".mjs", ".ndjson", ".py", ".svg", ".toml", ".ts", ".txt",
-    ".yaml", ".yml",
-}
+_SKIPPED_DIRECTORIES = frozenset({".git", "__pycache__"})
 
 
 def _release_files(root: Path) -> list[Path]:
-    """Use the release builder's exact include/exclude contract."""
-    module_path = root / "src" / "release_manager.py"
-    spec = importlib.util.spec_from_file_location(
-        "_video_autopilot_release_manager", module_path
-    )
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"cannot load release manager: {module_path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    manifest = module.read_json(root / "release-manifest.json")
-    return module.collect_release_files(root, manifest)
+    """Every file in the repository (v0.29.0, retired kit).
+
+    The release builder and its include/exclude manifest were retired with the
+    rest of the runtime, so the gate no longer narrows the scan to a release
+    selection: every file outside ``.git`` and ``__pycache__`` is scanned,
+    including ``.github`` and untracked files.
+    """
+    files: list[Path] = []
+    for path in sorted(root.rglob("*")):
+        relative_parts = path.relative_to(root).parts
+        if any(part in _SKIPPED_DIRECTORIES for part in relative_parts):
+            continue
+        if path.is_symlink():
+            raise PublicPrivacyError("symbolic links are not allowed in the public tree")
+        if path.is_file():
+            files.append(path)
+    return files
 
 
 def scan_repository(root: Path) -> list[list[str]]:
-    """Scan every release path plus decodable text, returning labels only."""
+    """Scan every repository path plus decodable text, returning labels only."""
     findings: list[list[str]] = []
     for path in _release_files(root):
         relative = path.relative_to(root).as_posix()
-        text = ""
-        if path.suffix.lower() in _TEXT_SUFFIXES or path.name == "LICENSE":
-            try:
-                text = path.read_text(encoding="utf-8-sig")
-            except UnicodeDecodeError:
-                text = ""
+        # Every file is read as text when it decodes, whatever its suffix
+        # (CODEOWNERS, .gitignore, ...); undecodable files are checked by name.
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            text = ""
         labels = public_privacy_findings(relative, text)
         if labels:
             findings.append(labels)

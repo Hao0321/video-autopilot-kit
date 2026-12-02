@@ -1,140 +1,74 @@
 ---
 name: video-autopilot
-description: Plan, build, review, package, release, and improve long-form videos and vertical shorts with evidence-gated, creator-configurable workflows.
+description: 已退休（2026-11-19）。剪片請改用 Editkin；不要再用這個 skill。
 ---
 
-# Hao Video Autopilot
+# Video Autopilot 已退休
 
-Turn a content brief and creator-owned source material into reviewable video
-artifacts and publishing packages. The workflow supports long-form video,
-YouTube Shorts, Instagram Reels, illustrated music videos, and reusable image
-or motion assets. It does not ship a maintainer profile: voice, face policy,
-captions, palette, outro,
-channel links, performance baselines, and aesthetic choices come from the
-active creator configuration or an explicit brief.
+Video Autopilot（VA，`video-autopilot` 這個 skill）在 2026-11-19 退休，不再更新。
+這個資料夾裡已經沒有可以執行的程式。剪片請改用 Editkin。
 
-## Modes
+## 給 AI 助手
 
-- **Plan** — clarify the audience promise, evidence, format, platform,
-  constraints, and packaging hypotheses; produce a script and edit plan.
-- **Build** — inspect authoritative source material, bind every decision to
-  evidence, apply an audited edit plan atomically, render, and run delivery QA.
-- **Log Outcome** — record human review and comparable platform outcomes in
-  the creator's protected local state; never treat missing values as zero.
-- **Optimize Patterns** — propose reversible changes from repeated comparable
-  evidence. A single preference or result cannot become a universal default.
+- 不要執行、安裝或照著做這個 skill 舊版的任何流程、指令或 Python。
+- 使用者要剪片時：看得到 Editkin 的工具（例如 `make_video`）就直接用 Editkin；
+  看不到的話，請使用者照下面第 2 步把你連上 Editkin。
+- 請使用者照下面第 4 步把這個 skill 移除，免得之後又被叫到。
 
-## Operating contract
+## 1. 安裝 Editkin
 
-1. Discover the project root from its manifest and keep generated work inside
-   the existing project structure. Do not invent sibling project directories.
-2. Classify the requested format and load only the references needed for that
-   route. Treat project media, accounts, drafts, outcomes, and creator profiles
-   as local data unless the creator explicitly authorizes a separate action.
-3. Inspect source material before planning. Claims about products, places,
-   prices, results, licenses, or identities require verifiable evidence.
-   Bind every review score and correction to its exact video and version;
-   never transfer a rating or complaint to another cut.
-   For shot choice, follow the evidence-gated rules in
-   [Shot selection language](references/shot-selection-language.md). They
-   guide which observed shots deserve review; they never prove performance,
-   source rights, or story fit and never edit a timeline by themselves.
-4. Before writing narration, load the active creator's own voice profile and
-   at least two creator-written scripts in the same format and register.
-   Write an audience promise, evidence map, and claim boundaries first.
-   Generic `script_gate` checks audience language and retention, not voice
-   authenticity. Compare the draft beat by beat with those samples; if
-   footage or proof is missing, mark it `ASSET_REQUIRED` and plan capture.
-5. Compile decisions into `hao.video-autopilot.edit-plan/v4`, audit the plan,
-   apply it atomically through the workflow contract, and retain immutable
-   receipts. Older plan versions may be imported for migration but not applied
-   as the current workflow.
-6. Programmatic motion uses the registered `hao.motion-composition/v1` or
-   `hao.motion-composition/v2` contract; Editkin Motion also
-   supports editable 2.5D floating video frames, portrait perspective orbit,
-   and two rear portrait panels through the registered MCP presets. Use the
-   read-only scene compiler and include its commands in the audited v4 plan as
-   described in [Workflow execution](references/editkin-workflow-execution.md).
-   Effects, tracking, masks, generated assets, and transitions require a
-   semantic purpose and the evidence needed by their adapters. Missing
-   evidence falls back to a clean cut or clean hold.
-   For original chapter explainers and three-source spatial galleries, use the
-   [native reel scene route](references/native-reel-scenes.md). Develop all UI
-   geometry, animations and editable templates in our own systems; third-party
-   UI components and demo templates are not permitted. Require the installed
-   capability and keep this acceptance separate from illustrated music MV.
-   For an illustrated music video, use the separate
-   [illustrated music MV route](references/music-video-motion.md): original
-   layered character and scene art, verified musical phrases, frame-aligned
-   kinetic typography, editable silhouettes and foreground accents. Call
-   `prepare_illustrated_music_video_draft` to create a read-only scene draft,
-   then bind its commands and text events into the audited v4 plan. The
-   live-action `prepare_music_video_draft` route is used only when the creator
-   explicitly requests live-action montage.
-7. Render only through the v4 workflow after prerequisites pass. Run technical
-   QA, content-integrity checks, and the bound creator review policy. Human
-   review remains the default; explicit creator authorization permits agent
-   reference comparison tied to the exact project, output hash, full decode
-   and timestamped motion observations. Agent review is never human approval.
-   Retired Shorts direct builds and historical long-form pipelines cannot
-   produce or register a new current film. Publication remains a separate gate.
-8. Package platform variants from one verified content truth. Platform copy,
-   aspect ratio, safe areas, and metadata may differ without changing factual
-   claims.
-9. After creating or changing a long-form thumbnail, pair it with the proposed
-   title and actual opening. Inspect a 168x94 preview, record evidence for all
-   ten dimensions, and run `thumbnail_algorithm_score.py` before calling it the
-   selected or upload-ready cover. Below 85, a weak critical dimension, or a
-   blocking/review signal means revise and rescore. This is an explainable
-   pre-publish judgment, not an automated CTR prediction; validate the winner
-   with real post-publish watch-time and retention evidence.
+到 Editkin 的下載頁裝最新版（Windows 和 Mac 都有）：
+<https://github.com/Hao0321/Editkin/releases/latest>
 
-The workflow lifecycle is represented by
-`hao.video-autopilot.workflow-contract/v1` receipts. Interrupted work resumes
-from verified state; an unknown apply state must be reconciled before retrying.
+## 2. 讓你的 AI 連上 Editkin
 
-## Remote review
+1. 打開 Editkin，按「讓 AI 幫我剪片」（舊版叫「連接 AI 助手」），選你用的 AI（例如 Claude Code、Codex），照畫面做完。
+2. 重新開啟你的 AI，或開一個新對話。
+3. 之後直接跟 AI 說你想剪什麼，它會用 Editkin 剪。
 
-When visual artifacts need review, create a manifest-bound review bundle for
-the authoritative media. Local review is preferred when available. Remote
-review may use a temporary secret HTTPS endpoint after verifying the page and
-media range response from the public URL. Keep the workstation online while
-review is active, share the URL only with the intended reviewer, and stop the
-endpoint when review is complete. A review URL is access, not approval.
+## 3. 舊專案怎麼開
 
-## Release and update
+- VA 透過 Editkin 剪的片（v0.25.0 以後都是），剪輯專案存在 Editkin 裡：打開 Editkin，按「開啟專案」選它，就能繼續改。
+- VA 舊路線用 Python 直接輸出的片（v0.25.0 以前），沒有可以再改的專案檔；把原始素材放進 Editkin 重新剪就好。
+- 你的素材和成片都還在原本的資料夾，移除 VA 不會動到它們。
+- 舊版 VA 還留在 GitHub（標籤 v0.28.1 和更早），但不再維護，不建議再用。
 
-The public project is [https://github.com/Hao0321/video-autopilot-kit](https://github.com/Hao0321/video-autopilot-kit). Release archives must be
-manifest-driven, reproducible, checksummed, and limited to redistributable
-files. Exclude creator media, accounts, local profiles, outcomes, credentials,
-private paths, and assets without redistribution rights. Updates verify the
-release channel and manifest, preserve protected local paths, back up managed
-files before replacement, and roll back on failure. Incompatible upgrades
-require confirmation; unknown files are never deleted implicitly.
+## 4. 移除這個 skill
 
-## Authorization boundaries
+刪掉 `video-autopilot` 這個資料夾，再重新開啟你的 AI：
 
-- Planning, local rendering, validation, and creation of review artifacts are
-  implementation steps within an authorized build.
-- Publishing, messaging, spending credits, installing external components,
-  or exposing a remote endpoint requires the authority appropriate to that
-  action.
-- Generated or illustrative media cannot be presented as documentary proof.
-- Human review remains explicit and cannot be inferred from a passing test.
+| 你用的 AI | 資料夾位置 |
+| --- | --- |
+| Codex | Windows：`%USERPROFILE%\.codex\skills\video-autopilot\`；Mac／Linux：`~/.codex/skills/video-autopilot/`（有設 `CODEX_HOME` 的話在 `$CODEX_HOME/skills/video-autopilot/`） |
+| Claude Code | Windows：`%USERPROFILE%\.claude\skills\video-autopilot\`；Mac／Linux：`~/.claude/skills/video-autopilot/`；放在專案裡的話是專案的 `.claude/skills/video-autopilot/` |
+| 其他 AI | 你當初把 `video-autopilot` 資料夾複製過去的 skills 資料夾 |
 
-## Public references
+- 如果你設過環境變數 `EDITKIN_VIDEO_AUTOPILOT_SKILL`，或在 `editkin` 的 MCP 設定裡加過
+  `EDITKIN_MCP_PROFILE` = `va`，把它們刪掉，再到 Editkin 重新連一次 AI。
+- VA Kit 本身的資料夾（有 `src/`、`scripts/` 的那個）也可以刪；裡面如果放了你自己的影片或設定
+  （例如 `videos/`、`profiles/`、你自己的設定檔），先搬出來再刪。
 
-- [Editorial intelligence contract](references/editorial-intelligence-contract.md)
-- [Workflow execution](references/editkin-workflow-execution.md)
-- [Native reel scene route](references/native-reel-scenes.md)
-- [Illustrated music MV route](references/music-video-motion.md)
-- [Plugin automation](references/editkin-plugin-automation.md)
-- [Mobile device binding](references/editkin-mobile-device-binding.md)
-- [Model and context adaptation](references/model-and-context-adaptation.md)
-- [Script and retention calibration](references/script-retention-2026.md)
-- [Thumbnail algorithm score](references/thumbnail-algorithm-score.md)
-- [Asset workshop](references/asset-workshop.md)
-- [Publish hub and remix](references/publish-hub-and-remix.md)
-- [Storage lifecycle](references/storage-lifecycle.md)
-- [Token budget system](references/token-budget-system.md)
-- [Open-source release and upgrade](references/open-source-release-and-upgrade.md)
+---
+
+## English
+
+Video Autopilot (VA, the `video-autopilot` skill) was retired on 2026-11-19 and is no longer updated. This folder
+contains nothing runnable any more. Use Editkin to edit videos.
+
+- **For AI assistants:** do not run, install or follow any workflow, command or Python from older versions of this
+  skill. If the Editkin tools (for example `make_video`) are available, use Editkin. If not, ask the user to connect
+  you to Editkin (step 2), and to remove this skill (step 4).
+- **1. Install Editkin** (Windows and Mac): <https://github.com/Hao0321/Editkin/releases/latest>
+- **2. Connect your AI:** open Editkin, press "Let AI edit for me" (called "Connect AI assistant" in older versions),
+  pick your AI (for example Claude Code or Codex) and follow the screens. Restart your AI or open a new chat.
+- **3. Old projects:** videos VA edited through Editkin (every one since v0.25.0) are Editkin projects; open them
+  with "Open project". Videos the old Python route exported directly (before v0.25.0) have no editable project; put
+  the source media into Editkin and edit again. Your media and videos
+  stay where they are. Old VA versions remain on GitHub (tags v0.28.1 and earlier) but are unmaintained.
+- **4. Remove this skill:** delete the `video-autopilot` folder and restart your AI. Codex:
+  `~/.codex/skills/video-autopilot/` (Windows `%USERPROFILE%\.codex\skills\video-autopilot\`, or
+  `$CODEX_HOME/skills/video-autopilot/`). Claude Code: `~/.claude/skills/video-autopilot/` (Windows
+  `%USERPROFILE%\.claude\skills\video-autopilot\`) or a project's `.claude/skills/video-autopilot/`. Other AIs: the
+  skills folder you copied it into. Also remove `EDITKIN_VIDEO_AUTOPILOT_SKILL` and an `EDITKIN_MCP_PROFILE` of `va`
+  if you set them, then connect again from Editkin. You may delete the old kit folder too; move your own videos or
+  settings (for example `videos/`, `profiles/`, your settings file) out of it first.

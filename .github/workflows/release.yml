@@ -15,7 +15,12 @@ concurrency:
 env:
   PYTHONUTF8: '1'
   PYTHONIOENCODING: 'utf-8'
+  PYTHONDONTWRITEBYTECODE: '1'
 
+# v0.29.0: the kit is retired. A release attaches a zip of the retirement files
+# (release-manifest.json managed_include) and its SHA-256, nothing else: no
+# release-channel.json and no install_or_upgrade.py, so the old updater cannot
+# install or upgrade to it.
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -27,12 +32,6 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
-      - name: Install ffmpeg runtime
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y ffmpeg fonts-noto-cjk
-      - name: Install verified media runtime
-        run: python -m pip install -r requirements-media.txt
-      - name: Validate runtime and UTF-8 output
-        run: python -c "import codecs,cv2,numpy,PIL,shutil,sys; sys.path.insert(0,'src'); import platform_compat; assert codecs.lookup(sys.stdout.encoding).name == 'utf-8'; assert shutil.which('ffmpeg') and shutil.which('ffprobe'); assert platform_compat.find_cjk_font(); assert hasattr(cv2,'TrackerCSRT_create') or hasattr(getattr(cv2,'legacy',None),'TrackerCSRT_create'); print('media runtime + CJK font + UTF-8 output GREEN — 中文')"
       - name: Require the exact remote main commit
         shell: bash
         run: |
@@ -69,32 +68,31 @@ jobs:
           print("Cleanup evaluator pinned:", commit)
       - name: Run release gates
         run: |
-          python -m py_compile install_or_upgrade.py scripts/public_privacy_fixtures.py scripts/public_privacy_gate.py scripts/public_privacy_legacy.py scripts/public_privacy_profiles.py scripts/public_privacy_references.py scripts/public_privacy_sanitizer.py scripts/public_privacy_sources.py scripts/public_skill_skeleton.py scripts/public_sync_inventory.py scripts/public_sync_renderers.py scripts/public_sync_support.py scripts/public_sync_transforms.py scripts/sync_canonical.py src/release_integrity.py src/release_manager.py src/release_manager_selftest.py src/system_health.py
-          python scripts/public_skill_skeleton.py
-          python scripts/public_privacy_sanitizer.py --self-test --repository .
           python scripts/public_privacy_gate.py --self-test --repository .
-          python scripts/sync_canonical.py --self-test
-          python scripts/sync_canonical.py --verify-receipt --repository .
+          python scripts/retired_kit_gate.py --self-test --repository .
           python "${{ env.CLEANUP_HELPER }}/scripts/check_links.py" . --config audit.config.json
           python "${{ env.CLEANUP_HELPER }}/scripts/check_drift.py" . --config audit.config.json
-          python src/architecture_gate.py audit
-          python src/system_health.py --quick
-          python src/release_manager.py selftest
       - name: Build and verify immutable assets
         shell: bash
         run: |
-          python src/release_manager.py build --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
-          python src/release_manager.py build --dist "$RUNNER_TEMP/repro"
-          cmp dist/video-autopilot-kit-*.zip "$RUNNER_TEMP/repro"/video-autopilot-kit-*.zip
+          VERSION="$(python -c "import json; print(json.load(open('release-manifest.json', encoding='utf-8'))['version'])")"
+          mapfile -t FILES < <(python -c "import json; print('\n'.join(json.load(open('release-manifest.json', encoding='utf-8'))['managed_include']))")
+          ZIP="video-autopilot-kit-$VERSION.zip"
+          mkdir -p dist "$RUNNER_TEMP/repro"
+          git archive --format=zip --prefix="video-autopilot-kit-$VERSION/" -o "dist/$ZIP" HEAD -- "${FILES[@]}"
+          git archive --format=zip --prefix="video-autopilot-kit-$VERSION/" -o "$RUNNER_TEMP/repro/$ZIP" HEAD -- "${FILES[@]}"
+          cmp "dist/$ZIP" "$RUNNER_TEMP/repro/$ZIP"
           cd dist
-          sha256sum --check video-autopilot-kit-*.zip.sha256
+          sha256sum "$ZIP" > "$ZIP.sha256"
+          sha256sum --check "$ZIP.sha256"
       - name: Publish GitHub release assets
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
+          body: |
+            **Video Autopilot（VA）已在 2026-11-19 退休，不再更新。剪片請改用 [Editkin](https://github.com/Hao0321/Editkin/releases/latest)；電腦裡的 `video-autopilot` skill 請照 README 移除。**
+            **Video Autopilot (VA) was retired on 2026-11-19 and is no longer updated. Use [Editkin](https://github.com/Hao0321/Editkin/releases/latest) instead, and remove the `video-autopilot` skill as the README explains.**
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
             dist/video-autopilot-kit-*.zip
             dist/video-autopilot-kit-*.zip.sha256
-            dist/release-channel.json
-            install_or_upgrade.py
