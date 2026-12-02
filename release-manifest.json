@@ -60,7 +60,7 @@
       "target_minimum": "0.29.0",
       "target_maximum_exclusive": "0.30.0",
       "idempotent": true,
-      "automatic": false,
+      "automatic": true,
       "notes": "Video Autopilot was retired on 2026-11-19; use Editkin instead: https://github.com/Hao0321/Editkin/releases/latest. Updating to v0.29.0 removes every Video Autopilot program file this updater installed (copies stay under .video-autopilot/backups) and turns the Codex skill into a retirement notice; videos, profiles and settings are not touched. Run install_or_upgrade.py with --apply --install-skill to update. VA 已退休，請改用 Editkin；更新到 v0.29.0 會移除這個資料夾裡 VA 的程式（備份在 .video-autopilot/backups），並把 Codex skill 換成退休公告；影片、設定不會動。"
     }
   ],

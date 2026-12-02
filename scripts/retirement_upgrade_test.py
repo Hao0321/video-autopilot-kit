@@ -9,11 +9,13 @@ skill or install on this computer is read or changed:
 2. add user files the updater must never touch (videos, profiles, config.py);
 3. build this repository's release (scripts/build_retired_release.py) and point
    a local update channel at it;
-4. the scheduled path (release_manager.py auto) must stop and show the
-   retirement notes without changing anything;
-5. the explicit path (install_or_upgrade.py --apply --install-skill) must leave
-   only the retirement files, no Video Autopilot program file, a skill folder
-   holding the retirement SKILL.md only, and the user files unchanged.
+4. the scheduled path (release_manager.py auto, on a copy of the install) must
+   retire the install by itself (owner decision 2026-12-02): only the
+   retirement files, no Video Autopilot program file, old files backed up, user
+   and workspace files unchanged. The old auto command never syncs skills, so
+   the Codex skill folder stays as it was; the test pins that too;
+5. the explicit path (install_or_upgrade.py --apply --install-skill) must do the
+   same and also turn the skill folder into the retirement SKILL.md only.
 
   python scripts/retirement_upgrade_test.py --old-zip video-autopilot-kit-v0.28.1.zip --old-sha256 HEX
 """
@@ -73,6 +75,24 @@ def _build_module():
     return module
 
 
+def _assert_retired(root: Path, result: dict, release_files: set, workspace: dict, version: str) -> set:
+    """The install holds the retirement files, the user's files and nothing else from VA."""
+    remaining = {path for path in _files(root) if not path.startswith(".video-autopilot/")}
+    expected = release_files | set(USER_FILES) | set(workspace)
+    assert remaining == expected, sorted(remaining ^ expected)
+    leftover_python = sorted(path for path in remaining if path.endswith(".py") and path not in USER_FILES)
+    assert not leftover_python, leftover_python
+    for relative, text in USER_FILES.items():
+        assert (root / relative).read_text(encoding="utf-8") == text, relative
+    for relative, data in workspace.items():
+        assert _lf(root / relative) == data, "workspace file changed"
+    state = json.loads((root / ".video-autopilot" / "install-state.json").read_text(encoding="utf-8"))
+    assert state["version"] == version and set(state["managed_files"]) == release_files, state
+    backups = root / ".video-autopilot" / "backups" / result["transaction"] / "files"
+    assert (backups / "src" / "release_manager.py").is_file(), "old program files were not backed up"
+    return remaining
+
+
 def run(old_zip: Path, old_sha256: str, repository: Path, work: Path) -> dict:
     payload = old_zip.read_bytes()
     if hashlib.sha256(payload).hexdigest() != old_sha256.lower():
@@ -127,43 +147,30 @@ def run(old_zip: Path, old_sha256: str, repository: Path, work: Path) -> dict:
                     "--install-root", str(install), "--check"], env, work)
     assert checked["status"] == "UPDATE_AVAILABLE" and checked["latest"] == new_version, checked
 
+    release_files = set(_build_module()._manifest(repository)["managed_include"])
     scheduled_root = work / "install-scheduled"
     shutil.copytree(install, scheduled_root)
-    before = {relative: _lf(scheduled_root / relative) for relative in _files(scheduled_root)}
+    skill_before = {relative: (skill_dir / relative).read_bytes() for relative in _files(skill_dir)}
     scheduled = _run([str(scheduled_root / "src" / "release_manager.py"), "auto", "--channel", str(new_channel),
                       "--install-root", str(scheduled_root), "--max-age-hours", "0"], env, work)
-    assert scheduled["status"] == "CONFIRM_REQUIRED", scheduled
-    assert "retired on 2026-11-19" in scheduled.get("notes", ""), scheduled
-    after = {relative: _lf(scheduled_root / relative) for relative in _files(scheduled_root)
-             if not relative.startswith(".video-autopilot/")}
-    assert after == {k: v for k, v in before.items() if not k.startswith(".video-autopilot/")}, \
-        "the scheduled check changed program or user files"
+    assert scheduled["status"] == "UPDATED" and scheduled["from"] == old_version \
+        and scheduled["to"] == new_version, scheduled
+    _assert_retired(scheduled_root, scheduled, release_files, workspace, new_version)
+    skill_after = {relative: (skill_dir / relative).read_bytes() for relative in _files(skill_dir)}
+    assert skill_after == skill_before, "the scheduled update changed the Codex skill folder"
 
     updated = _run([str(install / "install_or_upgrade.py"), "--channel", str(new_channel),
                     "--install-root", str(install), "--apply", "--install-skill"], env, work)
     assert updated["status"] == "UPDATED" and updated["from"] == old_version and updated["to"] == new_version, updated
     assert updated["codex_skill"]["status"] == "SYNCED", updated
 
-    remaining = {path for path in _files(install) if not path.startswith(".video-autopilot/")}
-    release_files = set(_build_module()._manifest(repository)["managed_include"])
-    expected = release_files | set(USER_FILES) | set(workspace)
-    assert remaining == expected, sorted(remaining ^ expected)
-    leftover_python = sorted(path for path in remaining if path.endswith(".py") and path not in USER_FILES)
-    assert not leftover_python, leftover_python
-    for relative, text in USER_FILES.items():
-        assert (install / relative).read_text(encoding="utf-8") == text, relative
-    for relative, data in workspace.items():
-        assert _lf(install / relative) == data, "workspace file changed"
-    state = json.loads((install / ".video-autopilot" / "install-state.json").read_text(encoding="utf-8"))
-    assert state["version"] == new_version and set(state["managed_files"]) == release_files, state
+    remaining = _assert_retired(install, updated, release_files, workspace, new_version)
 
     skill_files = _files(skill_dir)
     assert skill_files == {"SKILL.md", ".video-autopilot-skill.json"}, sorted(skill_files)
     assert _lf(skill_dir / "SKILL.md") == _lf(repository / SKILL), "installed skill is not the retirement notice"
     marker = json.loads((skill_dir / ".video-autopilot-skill.json").read_text(encoding="utf-8"))
     assert marker["version"] == new_version and marker["managed_files"] == ["SKILL.md"], marker
-    backups = install / ".video-autopilot" / "backups" / updated["transaction"] / "files"
-    assert (backups / "src" / "release_manager.py").is_file(), "old program files were not backed up"
     return {
         "status": "GREEN",
         "from": old_version,
@@ -176,6 +183,7 @@ def run(old_zip: Path, old_sha256: str, repository: Path, work: Path) -> dict:
         "workspace_files_unchanged": len(workspace),
         "skill_files_after": sorted(skill_files),
         "scheduled_update": scheduled["status"],
+        "scheduled_update_skill_folder": "unchanged (the old auto command never syncs skills)",
         "user_files_unchanged": sorted(USER_FILES),
     }
 

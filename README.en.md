@@ -34,9 +34,10 @@ python install_or_upgrade.py --install-root . --apply --install-skill
 ```
 
 It removes every VA program file (copies stay in `.video-autopilot/backups`) and turns the Codex `video-autopilot` skill
-into a retirement notice; your videos and settings (`videos/`, `profiles/`, `config.py` and so on) are not touched. A
-scheduled update (`release_manager.py auto`) does not do this by itself; it shows the retirement notes and asks you to
-run the line above. Restart your AI afterwards.
+into a retirement notice; your videos and settings (`videos/`, `profiles/`, `config.py` and so on) are not touched.
+Restart your AI afterwards. If you scheduled automatic updates (`release_manager.py auto`), the next one also turns the
+kit folder into the retirement version (with the same backups; videos and settings untouched), but a scheduled update
+does not touch the skill folder and removes the updater too: delete the `video-autopilot` skill folder as shown below.
 
 **Everyone else, or to remove it completely**: delete the `video-autopilot` skill folder, then restart your AI:
 

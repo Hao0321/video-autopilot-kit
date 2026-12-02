@@ -182,10 +182,13 @@ def _old_updater_contract(manifest: dict) -> bool:
     """What an old install's updater reads from this manifest when it updates.
 
     The skill source holds SKILL.md only (no materialized Python), user data is
-    protected, the version is inside the compatibility window, every migration
-    into it needs an explicit run (a scheduled update stops and shows the
-    retirement notes), and there is no auto-update policy that would make a
-    retired install check again by itself.
+    protected, the version is inside the compatibility window, and there is no
+    auto-update policy that would make a retired install check again by itself.
+    Migrations (owner decision 2026-12-02): an install the updater already
+    manages (a recorded version) retires on a scheduled update too, so its
+    migration is automatic and the versioned window covers every release since
+    0.3.0; an unversioned folder still needs one explicit run, so a scheduled
+    update stops there and shows the retirement notes.
     """
     skill = manifest.get("codex_skill")
     policy = manifest.get("compatibility")
@@ -201,9 +204,15 @@ def _old_updater_contract(manifest: dict) -> bool:
         and USER_DATA_GLOBS <= set(manifest.get("protected_globs") or ())
         and minimum is not None and maximum is not None and minimum <= version < maximum
         and bool(migrations)
+        and any(
+            isinstance(row, dict) and row.get("automatic") is True
+            and _version(row.get("from_minimum")) == _version(policy.get("minimum"))
+            and _version(row.get("from_maximum_exclusive")) == version
+            for row in migrations
+        )
         and all(
             isinstance(row, dict)
-            and row.get("automatic") is False
+            and row.get("automatic") is (row.get("from") != "unversioned")
             and row.get("idempotent") is True
             and NOTICE_EN in str(row.get("notes", ""))
             and _version(row.get("target_minimum")) is not None
@@ -301,9 +310,13 @@ def _valid_manifest() -> dict:
         "protected_globs": sorted(USER_DATA_GLOBS),
         "compatibility": {"minimum": "0.3.0", "maximum_exclusive": "9.10.0"},
         "migrations": [{
-            "from_minimum": "0.3.0", "from_maximum_exclusive": "9.9.9",
+            "from": "unversioned",
             "target_minimum": "9.9.9", "target_maximum_exclusive": "9.10.0",
             "idempotent": True, "automatic": False, "notes": "Video Autopilot " + NOTICE_EN,
+        }, {
+            "from_minimum": "0.3.0", "from_maximum_exclusive": "9.9.9",
+            "target_minimum": "9.9.9", "target_maximum_exclusive": "9.10.0",
+            "idempotent": True, "automatic": True, "notes": "Video Autopilot " + NOTICE_EN,
         }],
         "codex_skill": {"source": "codex-skill/video-autopilot"},
     }
@@ -376,8 +389,17 @@ def self_test() -> None:
         {"protected_globs": ["config.py"]},
         {"compatibility": {"minimum": "0.3.0", "maximum_exclusive": "9.9.9"}},
         {"migrations": []},
-        {"migrations": [dict(_valid_manifest()["migrations"][0], automatic=True)]},
-        {"migrations": [dict(_valid_manifest()["migrations"][0], notes="Update available.")]},
+        # A scheduled update of a managed install must retire it (owner decision 2026-12-02).
+        {"migrations": [_valid_manifest()["migrations"][0],
+                        dict(_valid_manifest()["migrations"][1], automatic=False)]},
+        {"migrations": [_valid_manifest()["migrations"][0]]},
+        {"migrations": [_valid_manifest()["migrations"][0],
+                        dict(_valid_manifest()["migrations"][1], from_minimum="0.25.0")]},
+        # An unversioned folder still needs one explicit run.
+        {"migrations": [dict(_valid_manifest()["migrations"][0], automatic=True),
+                        _valid_manifest()["migrations"][1]]},
+        {"migrations": [_valid_manifest()["migrations"][0],
+                        dict(_valid_manifest()["migrations"][1], notes="Update available.")]},
     )
     for change in breaks_updater:
         broken = dict(valid)
@@ -420,7 +442,7 @@ def self_test() -> None:
     assert tree_findings(public_url) == [], tree_findings(public_url)
     owner = dict(valid, **{".github/CODEOWNERS": "* @" + handle + "\n"})
     assert tree_findings(owner) == [], tree_findings(owner)
-    print("RETIRED KIT GATE SELFTEST GREEN: 35 fixtures")
+    print("RETIRED KIT GATE SELFTEST GREEN: 38 fixtures")
 
 
 def main() -> int:

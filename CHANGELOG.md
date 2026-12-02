@@ -22,8 +22,10 @@ Retirement release. Video Autopilot (VA) was retired on 2026-11-19; use
   retirement files: every Video Autopilot program file it installed is removed (copies stay in
   `.video-autopilot/backups/<transaction>/files`), the Codex skill it manages becomes the retirement `SKILL.md`, and
   protected user data (`videos/`, `profiles/`, `config.py`, ...) and workspace files are not touched. A scheduled
-  update (`release_manager.py auto`) stops with `CONFIRM_REQUIRED` and the retirement notes; the update needs an
-  explicit run. There is no `auto_update` policy any more, and the updater itself is removed by the update. The
+  update (`release_manager.py auto`) of an install the updater manages retires it the same way by itself (the
+  migration into 0.29.x is automatic), but the old auto command never syncs the Codex skill, so that skill folder
+  must be deleted by hand; a folder the updater does not manage yet still needs one explicit run. There is no
+  `auto_update` policy any more, and the updater itself is removed by the update. The
   release no longer attaches `install_or_upgrade.py`, so new installs are not possible.
 - New repository tools (not in the zip): `scripts/build_retired_release.py` builds the release in that format
   (standard library only, reproducible), and `scripts/retirement_upgrade_test.py` installs the real v0.28.1 release

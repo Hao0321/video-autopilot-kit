@@ -32,8 +32,9 @@ python install_or_upgrade.py --install-root . --apply --install-skill
 ```
 
 它會把 VA 的程式全部移除（備份在 `.video-autopilot/backups`），並把 Codex 的 `video-autopilot` skill 換成退休公告；
-你的影片、設定（`videos/`、`profiles/`、`config.py` 等）不會動。排程自動更新（`release_manager.py auto`）不會自己做這件事，
-只會顯示「已退休」的說明，要你親自跑上面這行。跑完後再重新開啟你的 AI。
+你的影片、設定（`videos/`、`profiles/`、`config.py` 等）不會動。跑完後再重新開啟你的 AI。
+設了排程自動更新（`release_manager.py auto`）的人，下次自動更新時 Kit 資料夾也會自動換成退休版（一樣先備份、影片和設定不動），
+但排程更新不會動 skill 資料夾，也會把更新程式一起移除：請照下面把 `video-autopilot` skill 資料夾刪掉。
 
 **其他人，或想完全刪掉**：刪掉 `video-autopilot` 這個 skill 資料夾，再重新開啟你的 AI：
 
